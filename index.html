@@ -116,6 +116,8 @@
   .btn-outline:hover{border-color:var(--copper); color:var(--copper);}
   .btn-clay{background:var(--blueprint-blue); color:var(--paper);}
   .btn-clay:hover{filter:brightness(1.15);}
+  .btn-success{background:var(--ok); color:var(--paper);}
+  .btn-success:hover{filter:brightness(1.15);}
   .btn:disabled{opacity:0.5; cursor:not-allowed;}
 
   /* open-book visual */
@@ -261,6 +263,32 @@
   #status-banner.pending{background:rgba(201,123,61,0.12); color:var(--copper); border:1px solid rgba(201,123,61,0.4);}
   #status-banner.fail{background:rgba(180,69,58,0.1); color:var(--err); border:1px solid rgba(180,69,58,0.4);}
 
+  /* ---------- buy now section ---------- */
+  .buy-now-section{
+    background:rgba(201,123,61,0.08);
+    border:2px solid var(--copper);
+    padding:40px 30px;
+    text-align:center;
+    margin:20px auto;
+    border-radius:4px;
+  }
+  .buy-now-section h2{
+    color:var(--copper);
+    margin-bottom:12px;
+  }
+  .buy-now-section .price-big{
+    font-size:36px;
+    font-weight:700;
+    font-family:var(--font-display);
+    color:var(--paper);
+    margin:12px 0;
+  }
+  .buy-now-section .price-big small{
+    font-size:18px;
+    font-weight:400;
+    color:rgba(232,238,242,0.6);
+  }
+
   footer{
     margin-top:60px; padding:32px 24px; text-align:center;
     color:rgba(232,238,242,0.55); font-family:var(--font-mono); font-size:13px; border-top:1px solid rgba(232,238,242,0.2);
@@ -271,6 +299,7 @@
     .book-visual{order:-1; max-width:320px; margin:0 auto;}
     .reader-body{padding:22px 18px;}
     .reader-top, .reader-nav{padding:14px 18px;}
+    .buy-now-section{padding:30px 20px;}
   }
 
   @media (prefers-reduced-motion: reduce){
@@ -300,6 +329,7 @@
       <p class="lede">A short, honest guide to the campus — where to go, who's who, and what nobody tells you on orientation day. Read the first two pages free. Unlock the rest for <strong>KSH 100</strong>.</p>
       <div class="hero-ctas">
         <button class="btn btn-primary" onclick="scrollToReader()">Start reading — free</button>
+        <button class="btn btn-success" onclick="handleDirectPurchase()">Buy Full Guide — KSH 100</button>
         <button class="btn btn-outline" onclick="openAuth('register')">Create an account</button>
       </div>
     </div>
@@ -312,6 +342,28 @@
         <div class="ln short"></div>
       </div>
       <div class="badge">PAGE 01 OF MANY</div>
+    </div>
+  </section>
+
+  <!-- ============ BUY NOW SECTION ============ -->
+  <section id="buy-section">
+    <div class="buy-now-section">
+      <h2>📚 Get Full Access Now</h2>
+      <div class="price-big">KSH 100 <small>one-time payment</small></div>
+      <p style="color:rgba(232,238,242,0.8); max-width:500px; margin:0 auto 24px;">
+        Unlock all pages of the Chuka Campus Guide. Get insider tips, meet key personalities, and navigate your first week like a pro.
+      </p>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="handleDirectPurchase()" style="font-size:16px; padding:16px 32px;">
+          🔓 Buy Now — KSH 100
+        </button>
+        <button class="btn btn-outline" onclick="scrollToReader()">
+          Read free preview first
+        </button>
+      </div>
+      <p style="margin-top:16px; font-size:13px; color:rgba(232,238,242,0.5);">
+        Secure payments via Pesapal · M-Pesa & card accepted
+      </p>
     </div>
   </section>
 
@@ -418,7 +470,7 @@
 /* ================================================================
    CONFIG — fill these in before deploying
    ================================================================ */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyYldxTJ6msnPU5_eFclaYH0RrONzz3V9pkoUxmnW2X9kE7NiFMfKQvLFJ1lTWlyIZSsw/exec"; // Replace with your Web App URL
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyjObAEknbIiZ-ta4YvsO2VQ9QRv-KLb1N2ppF7lTEuGnwxGRUpBXJ22IA06w3yJuYs2A/exec"; // Replace with your Web App URL
 
 /* ================================================================
    STATE
@@ -500,6 +552,29 @@ function scrollToReader(){
 function openAuth(which){ 
   scrollToAuth(); 
   switchTab(which); 
+}
+
+/* ================================================================
+   DIRECT PURCHASE - Buy Now Button
+   ================================================================ */
+async function handleDirectPurchase(){
+  // Check if user is logged in
+  if(!session){
+    showStatusBanner('Please sign in or register first to purchase.', 'fail');
+    scrollToAuth();
+    return;
+  }
+  
+  // Check if already paid
+  if(session.paidStatus){
+    showStatusBanner('You already have full access! Enjoy the guide.', 'ok');
+    scrollToReader();
+    loadPage(currentPage);
+    return;
+  }
+  
+  // Start the payment process
+  await startPayment();
 }
 
 /* ================================================================
@@ -718,6 +793,13 @@ async function startPayment(){
     showStatusBanner('Please sign in or register first.', 'fail');
     scrollToAuth();
     return; 
+  }
+  
+  if(session.paidStatus){
+    showStatusBanner('You already have full access!', 'ok');
+    scrollToReader();
+    loadPage(currentPage);
+    return;
   }
   
   const btn = document.getElementById('btn-pay');
