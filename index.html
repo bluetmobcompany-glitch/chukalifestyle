@@ -7,39 +7,6 @@
 <meta name="description" content="The new-joiner's guide to Chuka University campus — read the first two pages free, unlock the rest for KSH 100." />
 <link rel="icon" type="image/png" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-loVvg1gjtGEf2OPgvvyiyBdGpVH40iK-GTboGl7sZg&s">
 
-<!--
-  ============================================================
-  INDEX.HTML — Welcome to Chuka Campus
-  ------------------------------------------------------------
-  This is the whole frontend: one static file for GitHub Pages.
-  It talks to your Apps Script Web App (Code.gs + Pesapal.gs)
-  over fetch(). No build step, no frameworks.
-
-  Styling matches the rest of the Chuka Engineering Community
-  site (blueprint-navy / copper / Space Grotesk + IBM Plex).
-
-  BEFORE THIS WORKS, set the two constants at the top of the
-  <script> block below:
-    APPS_SCRIPT_URL  -> your deployed Web App URL
-    (Config sheet)   -> CALLBACK_URL should be THIS page's URL,
-                         e.g. https://yourusername.github.io/chuka-guide/
-
-  ROUTES THIS PAGE EXPECTS FROM YOUR APPS SCRIPT ROUTER:
-    GET  ?action=checkStatus&identifier=...
-    GET  ?action=getPage&page=&identifier=
-    GET  ?action=getPersonality&page=
-    GET  ?action=verifyPayment&orderTrackingId=...   (calls verifyPayment() in Pesapal.gs)
-    POST { action: "register", name, phone, email, password }
-    POST { action: "login", identifier, password }
-    POST { action: "initiatePayment", identifier, name, email, phone }  (calls initiatePesapalPayment())
-  If "verifyPayment" / "initiatePayment" aren't wired into your
-  doGet/doPost switch statements yet, add two cases there that
-  call verifyPayment(e.parameter.orderTrackingId) and
-  initiatePesapalPayment(body) respectively — this page assumes
-  they exist.
-  ============================================================
--->
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -420,6 +387,7 @@
       </div>
       <div class="reader-nav">
         <button class="btn btn-outline" id="btn-prev" onclick="changePage(-1)">← Previous</button>
+        <span style="font-family:var(--font-mono); font-size:12px; color:rgba(232,238,242,0.4);" id="page-counter">1 / 0</span>
         <button class="btn btn-outline" id="btn-next" onclick="changePage(1)">Next →</button>
       </div>
     </div>
@@ -450,20 +418,15 @@
 /* ================================================================
    CONFIG — fill these in before deploying
    ================================================================ */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyjObAEknbIiZ-ta4YvsO2VQ9QRv-KLb1N2ppF7lTEuGnwxGRUpBXJ22IA06w3yJuYs2A/exec"; // e.g. https://script.google.com/macros/s/AKfycb.../exec
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyYldxTJ6msnPU5_eFclaYH0RrONzz3V9pkoUxmnW2X9kE7NiFMfKQvLFJ1lTWlyIZSsw/exec"; // Replace with your Web App URL
 
 /* ================================================================
    STATE
-   Session is kept in localStorage so a reader's progress and paid
-   status survive a page reload. NOTE: if you're previewing this
-   file inside an in-chat artifact sandbox, localStorage may be
-   blocked there — it works normally once this file is actually
-   hosted on GitHub Pages (or any real server), which is the only
-   place it needs to work.
    ================================================================ */
 let session = loadSession();
 let currentPage = 1;
 let totalPages = null;
+let freePages = 2;
 let shownPersonalityForPage = new Set();
 
 function loadSession(){
@@ -485,8 +448,6 @@ function clearSession(){
 
 /* ================================================================
    API HELPERS
-   POST bodies are sent as text/plain to dodge CORS preflight,
-   per the note at the top of Code.gs.
    ================================================================ */
 async function apiGet(params){
   const url = new URL(APPS_SCRIPT_URL);
@@ -508,7 +469,9 @@ async function apiPost(body){
    ================================================================ */
 window.addEventListener('DOMContentLoaded', () => {
   renderAccountPill();
-  handlePaymentReturn();   // in case we've just been redirected back from Pesapal
+  handlePaymentReturn();
+  // Start with page 1
+  currentPage = 1;
   loadPage(1);
 });
 
@@ -527,9 +490,17 @@ function onAccountPillClick(){
     scrollToAuth();
   }
 }
-function scrollToAuth(){ document.getElementById('auth-section').scrollIntoView({behavior:'smooth'}); }
-function scrollToReader(){ document.getElementById('reader-section').style.display='block'; document.getElementById('reader-section').scrollIntoView({behavior:'smooth'}); }
-function openAuth(which){ scrollToAuth(); switchTab(which); }
+function scrollToAuth(){ 
+  document.getElementById('auth-section').scrollIntoView({behavior:'smooth'}); 
+}
+function scrollToReader(){ 
+  document.getElementById('reader-section').style.display='block'; 
+  document.getElementById('reader-section').scrollIntoView({behavior:'smooth'}); 
+}
+function openAuth(which){ 
+  scrollToAuth(); 
+  switchTab(which); 
+}
 
 /* ================================================================
    AUTH FORMS
@@ -561,7 +532,13 @@ async function handleLogin(evt){
   try{
     const data = await apiPost({ action:'login', identifier, password });
     if(!data.success){ showAuthMsg(data.error || 'Could not sign in.', 'error'); return false; }
-    saveSession({ identifier, name:data.name, email:data.email, phone:data.phone, paidStatus:data.paidStatus });
+    saveSession({ 
+      identifier: identifier, 
+      name: data.name, 
+      email: data.email, 
+      phone: data.phone, 
+      paidStatus: data.paidStatus 
+    });
     showAuthMsg('Welcome back, ' + data.name + '.', 'success');
     scrollToReader();
     loadPage(currentPage || 1);
@@ -601,44 +578,58 @@ async function handleRegister(evt){
    READER
    ================================================================ */
 async function loadPage(page){
+  if(page < 1) return;
+  
   const body = document.getElementById('reader-body');
   body.innerHTML = '<div class="loading-line" style="width:90%;"></div><div class="loading-line" style="width:75%;"></div><div class="loading-line" style="width:82%;"></div>';
 
-  const data = await apiGet({ action:'getPage', page, identifier: session ? session.identifier : '' });
+  try {
+    const data = await apiGet({ 
+      action:'getPage', 
+      page: page, 
+      identifier: session ? session.identifier : '' 
+    });
 
-  if(data.totalPages) totalPages = data.totalPages;
+    if(data.totalPages) totalPages = data.totalPages;
+    if(data.freePages !== undefined) freePages = data.freePages;
 
-  if(!data.success && data.requiresPayment){
-    renderPaywall(data);
-    updateNavState(page, data.totalPages, data.freePages);
-    return;
+    if(!data.success && data.requiresPayment){
+      renderPaywall(data);
+      updateNavState(page, data.totalPages, data.freePages);
+      return;
+    }
+    if(!data.success){
+      body.innerHTML = '<p>' + escapeHtml(data.error || 'Could not load this page.') + '</p>';
+      return;
+    }
+
+    currentPage = data.page;
+    document.getElementById('page-marker').textContent = String(data.page).padStart(2,'0');
+    document.getElementById('page-meta').textContent = 'PAGE ' + data.page + ' OF ' + data.totalPages;
+    document.getElementById('paid-pill').style.display = session && session.paidStatus ? 'block' : 'none';
+    
+    const paidText = session && session.paidStatus 
+      ? 'Full access unlocked — enjoy the whole guide.'
+      : 'Reading free page ' + data.page + ' of ' + data.freePages + '.';
+    document.getElementById('reader-subhead').textContent = paidText;
+
+    // Display page content
+    const paragraphs = data.content.split(/\n{2,}/).filter(p => p.trim());
+    body.innerHTML = paragraphs.map(p => '<p>' + escapeHtml(p).replace(/\n/g,'<br>') + '</p>').join('');
+
+    updateNavState(data.page, data.totalPages, data.freePages);
+    loadPersonality(data.page);
+  } catch(e) {
+    body.innerHTML = '<p style="color:var(--err);">Error loading page. Please try again.</p>';
+    console.error('Error loading page:', e);
   }
-  if(!data.success){
-    body.innerHTML = '<p>' + escapeHtml(data.error || 'Could not load this page.') + '</p>';
-    return;
-  }
-
-  currentPage = data.page;
-  document.getElementById('page-marker').textContent = String(data.page).padStart(2,'0');
-  document.getElementById('page-meta').textContent = 'PAGE ' + data.page + ' OF ' + data.totalPages;
-  document.getElementById('paid-pill').style.display = session && session.paidStatus ? 'block' : 'none';
-  document.getElementById('reader-subhead').textContent = session && session.paidStatus
-    ? 'Full access unlocked — enjoy the whole guide.'
-    : 'Reading free page ' + data.page + ' of ' + data.freePages + '.';
-
-  body.innerHTML = data.content
-    .split(/\n{2,}/)
-    .map(p => '<p>' + escapeHtml(p).replace(/\n/g,'<br>') + '</p>')
-    .join('');
-
-  updateNavState(data.page, data.totalPages, data.freePages);
-  loadPersonality(data.page);
 }
 
 function renderPaywall(data){
   const body = document.getElementById('reader-body');
   document.getElementById('page-meta').textContent = 'PAGE ' + currentPage + ' OF ' + (data.totalPages || '—');
   document.getElementById('reader-subhead').textContent = 'The free preview ends at page ' + data.freePages + '.';
+  
   body.innerHTML = `
     <div class="paywall">
       <div class="lock-badge">🔒</div>
@@ -650,20 +641,44 @@ function renderPaywall(data){
       </div>
       ${session ? '' : '<p style="margin-top:16px; font-size:13px;">You\'ll need to <a href="#auth-section" onclick="scrollToAuth()" style="color:var(--copper); font-weight:600;">sign in or register</a> first.</p>'}
     </div>`;
+  
+  document.getElementById('page-marker').textContent = String(currentPage).padStart(2,'0');
 }
 
-function updateNavState(page, total, freePages){
-  document.getElementById('btn-prev').disabled = page <= 1;
+function updateNavState(page, total, free){
+  const btnPrev = document.getElementById('btn-prev');
+  const btnNext = document.getElementById('btn-next');
+  const counter = document.getElementById('page-counter');
+  
+  btnPrev.disabled = page <= 1;
+  
   const paid = session && session.paidStatus;
-  const nextLocked = !paid && freePages && page >= freePages && page < (total || Infinity);
-  document.getElementById('btn-next').disabled = total ? page >= total : false;
-  document.getElementById('btn-next').textContent = (nextLocked ? 'Next → (locked)' : 'Next →');
+  const isFreePage = page <= (free || 2);
+  const nextPage = page + 1;
+  const nextIsLocked = !paid && !isFreePage;
+  
+  if(total) {
+    btnNext.disabled = page >= total;
+    counter.textContent = page + ' / ' + total;
+  } else {
+    btnNext.disabled = false;
+    counter.textContent = page + ' / ?';
+  }
+  
+  if(nextIsLocked && nextPage <= total) {
+    btnNext.textContent = 'Next → (locked)';
+    btnNext.disabled = false; // Allow click to show paywall
+  } else {
+    btnNext.textContent = 'Next →';
+  }
 }
 
 function changePage(delta){
   const next = currentPage + delta;
   if(next < 1) return;
   if(totalPages && next > totalPages) return;
+  
+  // If trying to go to a locked page, load it and the paywall will show
   loadPage(next);
   document.getElementById('reader-section').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -679,8 +694,9 @@ async function loadPersonality(page){
       shownPersonalityForPage.add(page);
       openPersonalityModal(data);
     }
-  }catch(e){ /* silently skip — popup is a nice-to-have, not core */ }
+  }catch(e){ /* silently skip */ }
 }
+
 function openPersonalityModal(data){
   document.getElementById('fn-img').src = data.imageUrl || '';
   document.getElementById('fn-img').alt = data.name || '';
@@ -689,6 +705,7 @@ function openPersonalityModal(data){
   document.getElementById('fn-why').textContent = data.whyItMatters || '';
   document.getElementById('personality-modal').classList.add('open');
 }
+
 function closePersonalityModal(){
   document.getElementById('personality-modal').classList.remove('open');
 }
@@ -697,9 +714,15 @@ function closePersonalityModal(){
    PAYMENT
    ================================================================ */
 async function startPayment(){
-  if(!session){ scrollToAuth(); return; }
+  if(!session){ 
+    showStatusBanner('Please sign in or register first.', 'fail');
+    scrollToAuth();
+    return; 
+  }
+  
   const btn = document.getElementById('btn-pay');
   if(btn){ btn.disabled = true; btn.textContent = 'Starting payment…'; }
+  
   try{
     const data = await apiPost({
       action:'initiatePayment',
@@ -708,14 +731,13 @@ async function startPayment(){
       email: session.email,
       phone: session.phone
     });
+    
     if(!data.success){
       showStatusBanner(data.error || 'Could not start payment.', 'fail');
       if(btn){ btn.disabled = false; btn.textContent = 'Unlock full book — pay with Pesapal'; }
       return;
     }
-    // Off to Pesapal's hosted payment page. CALLBACK_URL (Config sheet)
-    // should point back to this same page so handlePaymentReturn() below
-    // can pick up the orderTrackingId.
+    
     window.location.href = data.redirectUrl;
   }catch(e){
     showStatusBanner('Network error starting payment.', 'fail');
@@ -732,8 +754,13 @@ async function handlePaymentReturn(){
   try{
     const data = await apiGet({ action:'verifyPayment', orderTrackingId });
     if(data.success && data.status === 'COMPLETED'){
-      if(session){ session.paidStatus = true; saveSession(session); }
+      if(session){ 
+        session.paidStatus = true; 
+        saveSession(session); 
+      }
       showStatusBanner('Payment confirmed — the full guide is unlocked. Enjoy!', 'ok');
+      // Reload current page to show content instead of paywall
+      setTimeout(() => loadPage(currentPage), 1500);
     } else if(data.success){
       showStatusBanner('Payment status: ' + data.status + '. If you completed the payment, refresh in a minute.', 'pending');
     } else {
@@ -742,16 +769,22 @@ async function handlePaymentReturn(){
   }catch(e){
     showStatusBanner('Could not reach the server to confirm payment.', 'fail');
   }
-  // clean the query params out of the URL
+  
+  // Clean the query params out of the URL
   window.history.replaceState({}, document.title, window.location.pathname);
   scrollToReader();
-  loadPage(currentPage || 1);
 }
 
 function showStatusBanner(text, type){
   const el = document.getElementById('status-banner');
   el.textContent = text;
   el.className = 'show ' + type;
+  
+  // Auto-hide after 8 seconds
+  clearTimeout(window.bannerTimeout);
+  window.bannerTimeout = setTimeout(() => {
+    el.className = '';
+  }, 8000);
 }
 
 /* ================================================================
