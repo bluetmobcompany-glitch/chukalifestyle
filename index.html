@@ -328,8 +328,8 @@
       <h1>Everything you need to know before your first week at Chuka.</h1>
       <p class="lede">A short, honest guide to the campus — where to go, who's who, and what nobody tells you on orientation day. Read the first two pages free. Unlock the rest for <strong>KSH 100</strong>.</p>
       <div class="hero-ctas">
-        <button class="btn btn-primary" onclick="scrollToReader()">Start reading — free</button>
         <button class="btn btn-success" onclick="handleDirectPurchase()">Buy Full Guide — KSH 100</button>
+        <button class="btn btn-primary" onclick="scrollToReader()">Read free preview</button>
         <button class="btn btn-outline" onclick="openAuth('register')">Create an account</button>
       </div>
     </div>
@@ -555,7 +555,7 @@ function openAuth(which){
 }
 
 /* ================================================================
-   DIRECT PURCHASE - Buy Now Button
+   DIRECT PURCHASE - Buy Now Button (Leads directly to payment)
    ================================================================ */
 async function handleDirectPurchase(){
   // Check if user is logged in
@@ -573,7 +573,7 @@ async function handleDirectPurchase(){
     return;
   }
   
-  // Start the payment process
+  // Start the payment process immediately
   await startPayment();
 }
 
@@ -802,8 +802,9 @@ async function startPayment(){
     return;
   }
   
-  const btn = document.getElementById('btn-pay');
-  if(btn){ btn.disabled = true; btn.textContent = 'Starting payment…'; }
+  // Disable all payment buttons to prevent double-clicks
+  const allPayButtons = document.querySelectorAll('[onclick*="startPayment"], [onclick*="handleDirectPurchase"]');
+  allPayButtons.forEach(btn => { btn.disabled = true; btn.textContent = 'Processing…'; });
   
   try{
     const data = await apiPost({
@@ -816,14 +817,21 @@ async function startPayment(){
     
     if(!data.success){
       showStatusBanner(data.error || 'Could not start payment.', 'fail');
-      if(btn){ btn.disabled = false; btn.textContent = 'Unlock full book — pay with Pesapal'; }
+      allPayButtons.forEach(btn => { 
+        btn.disabled = false; 
+        btn.textContent = btn.classList.contains('btn-success') ? 'Buy Full Guide — KSH 100' : 'Unlock full book — pay with Pesapal';
+      });
       return;
     }
     
+    // Redirect to Pesapal payment page
     window.location.href = data.redirectUrl;
   }catch(e){
     showStatusBanner('Network error starting payment.', 'fail');
-    if(btn){ btn.disabled = false; btn.textContent = 'Unlock full book — pay with Pesapal'; }
+    allPayButtons.forEach(btn => { 
+      btn.disabled = false; 
+      btn.textContent = btn.classList.contains('btn-success') ? 'Buy Full Guide — KSH 100' : 'Unlock full book — pay with Pesapal';
+    });
   }
 }
 
