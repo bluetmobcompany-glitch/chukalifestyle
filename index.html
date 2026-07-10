@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Welcome to Chuka Campus — Guide Book</title>
 <meta name="description" content="The new-joiner's guide to Chuka University campus — read the first two pages free, unlock the rest for KSH 100." />
+<link rel="icon" type="image/png" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-loVvg1gjtGEf2OPgvvyiyBdGpVH40iK-GTboGl7sZg&s">
 
 <!--
   ============================================================
@@ -14,7 +15,10 @@
   It talks to your Apps Script Web App (Code.gs + Pesapal.gs)
   over fetch(). No build step, no frameworks.
 
-  BEFORE THIS WORKS, set the constant at the top of the
+  Styling matches the rest of the Chuka Engineering Community
+  site (blueprint-navy / copper / Space Grotesk + IBM Plex).
+
+  BEFORE THIS WORKS, set the two constants at the top of the
   <script> block below:
     APPS_SCRIPT_URL  -> your deployed Web App URL
     (Config sheet)   -> CALLBACK_URL should be THIS page's URL,
@@ -24,370 +28,287 @@
     GET  ?action=checkStatus&identifier=...
     GET  ?action=getPage&page=&identifier=
     GET  ?action=getPersonality&page=
-    GET  ?action=getMySuggestions&identifier=...
-    GET  ?action=verifyPayment&orderTrackingId=...
+    GET  ?action=verifyPayment&orderTrackingId=...   (calls verifyPayment() in Pesapal.gs)
     POST { action: "register", name, phone, email, password }
     POST { action: "login", identifier, password }
-    POST { action: "submitSuggestion", identifier, page, text }
-    POST { action: "initiatePayment", identifier, name, email, phone }
-  All of these are wired up in the current Code.gs / Pesapal.gs.
+    POST { action: "initiatePayment", identifier, name, email, phone }  (calls initiatePesapalPayment())
+  If "verifyPayment" / "initiatePayment" aren't wired into your
+  doGet/doPost switch statements yet, add two cases there that
+  call verifyPayment(e.parameter.orderTrackingId) and
+  initiatePesapalPayment(body) respectively — this page assumes
+  they exist.
   ============================================================
 -->
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
   :root{
-    --forest:#1F3B2C;
-    --forest-deep:#122318;
-    --gold:#E8A33D;
-    --gold-deep:#C9822B;
-    --clay:#B5533C;
-    --clay-deep:#8F3F2B;
-    --paper:#F6F1E4;
-    --paper-dim:#EFE8D6;
-    --ink:#24211D;
-    --ink-soft:#5B5648;
-    --sage:#DCE5D5;
-    --sage-line:#B9C7AE;
-    --white:#FFFDF8;
-    --radius:14px;
-    --shadow: 0 12px 30px -14px rgba(18,35,24,0.35);
-    --shadow-lg: 0 26px 60px -20px rgba(18,35,24,0.45);
+    --blueprint-navy:#10243E;
+    --blueprint-blue:#2E6F9E;
+    --blueprint-line:#4C86AE;
+    --paper:#E8EEF2;
+    --copper:#C97B3D;
+    --copper-deep:#A8632E;
+    --ink:#0B1B2B;
+    --ok:#3F8F5F;
+    --err:#B4453A;
+    --radius:0px;
+
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'IBM Plex Sans', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
   }
 
   *{box-sizing:border-box;}
   html{scroll-behavior:smooth;}
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto;}
-    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
-  }
   body{
     margin:0;
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'Inter',system-ui,sans-serif;
+    background:
+      repeating-linear-gradient(0deg, rgba(76,134,174,0.14) 0px, rgba(76,134,174,0.14) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, rgba(76,134,174,0.14) 0px, rgba(76,134,174,0.14) 1px, transparent 1px, transparent 32px),
+      var(--blueprint-navy);
+    color: var(--paper);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
     line-height:1.55;
   }
   h1,h2,h3,.display{
-    font-family:'Fraunces',serif;
-    font-weight:600;
+    font-family: var(--font-display);
+    font-weight:700;
     letter-spacing:-0.01em;
-    color:var(--forest-deep);
+    color: var(--paper);
   }
   .mono{
-    font-family:'IBM Plex Mono',monospace;
+    font-family: var(--font-mono);
     letter-spacing:0.06em;
   }
   a{color:inherit;}
   button{font-family:inherit;}
-  :focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
-
-  /* ---------- topo texture (signature background motif) ---------- */
-  .topo-bg{
-    background-image:
-      radial-gradient(circle at 15% 20%, transparent 24px, rgba(31,59,44,0.05) 25px, transparent 26px),
-      radial-gradient(circle at 15% 20%, transparent 44px, rgba(31,59,44,0.05) 45px, transparent 46px),
-      radial-gradient(circle at 15% 20%, transparent 64px, rgba(31,59,44,0.045) 65px, transparent 66px),
-      radial-gradient(circle at 88% 78%, transparent 30px, rgba(181,83,60,0.045) 31px, transparent 32px),
-      radial-gradient(circle at 88% 78%, transparent 52px, rgba(181,83,60,0.04) 53px, transparent 54px);
-    background-repeat:no-repeat;
-  }
-
-  /* ---------- reveal-on-scroll ---------- */
-  .reveal{opacity:0; transform:translateY(18px); transition:opacity .7s cubic-bezier(.16,.8,.3,1), transform .7s cubic-bezier(.16,.8,.3,1);}
-  .reveal.in{opacity:1; transform:none;}
+  :focus-visible{outline:2px solid var(--copper); outline-offset:2px;}
 
   /* ---------- header ---------- */
   header{
     position:sticky; top:0; z-index:40;
-    background:var(--forest);
+    background:rgba(16,36,62,0.92);
+    backdrop-filter:blur(6px);
     color:var(--paper);
-    padding:14px 24px;
+    padding:16px 24px;
     display:flex; align-items:center; justify-content:space-between;
-    box-shadow:var(--shadow);
-    border-bottom:1px solid rgba(232,163,61,0.25);
+    border-bottom:1px solid rgba(232,238,242,0.15);
   }
-  .brand{display:flex; align-items:center; gap:10px;}
+  .brand{display:flex; align-items:center; gap:12px;}
   .brand-mark{
-    width:34px; height:34px; border-radius:50%;
-    background:var(--gold);
+    width:34px; height:34px;
+    border:2px solid var(--copper);
+    background:var(--paper);
     display:flex; align-items:center; justify-content:center;
-    color:var(--forest-deep); font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13px;
-    box-shadow:0 0 0 3px rgba(232,163,61,0.18);
+    overflow:hidden; flex-shrink:0;
   }
-  .brand-text{font-family:'Fraunces',serif; font-weight:600; font-size:19px; color:var(--paper);}
-  .brand-text small{display:block; font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.12em; color:var(--sage); font-weight:500;}
+  .brand-mark img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .brand-text{font-family:var(--font-display); font-weight:700; font-size:1.05rem; letter-spacing:0.02em; color:var(--paper);}
+  .brand-text small{display:block; font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--blueprint-line); font-weight:500;}
   #account-pill{
-    font-family:'IBM Plex Mono',monospace; font-size:12px;
-    background:rgba(255,255,255,0.08);
-    border:1px solid rgba(255,255,255,0.18);
-    padding:8px 14px; border-radius:999px;
+    font-family:var(--font-mono); font-size:12px;
+    background:rgba(232,238,242,0.06);
+    border:1px solid rgba(232,238,242,0.35);
+    padding:9px 16px;
     display:flex; align-items:center; gap:10px; cursor:pointer;
     color:var(--paper);
-    transition:background .15s ease, transform .15s ease;
   }
-  #account-pill:hover{background:rgba(255,255,255,0.14); transform:translateY(-1px);}
+  #account-pill:hover{border-color:var(--copper); color:var(--copper);}
 
   /* ---------- hero ---------- */
   .hero{
-    padding:68px 24px 52px;
+    padding:64px 24px 48px;
     max-width:1080px; margin:0 auto;
     display:grid; grid-template-columns:1.1fr 0.9fr; gap:48px; align-items:center;
   }
   .eyebrow{
-    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.16em;
-    text-transform:uppercase; color:var(--clay); font-weight:600;
+    font-family:var(--font-mono); font-size:12px; letter-spacing:0.16em;
+    text-transform:uppercase; color:var(--blueprint-line); font-weight:600;
     display:flex; align-items:center; gap:8px; margin-bottom:14px;
   }
-  .eyebrow::before{content:''; width:22px; height:2px; background:var(--clay); display:inline-block;}
-  .hero h1{font-size:clamp(34px,5vw,54px); line-height:1.05; margin:0 0 18px;}
-  .hero p.lede{font-size:17.5px; color:var(--ink-soft); max-width:46ch; margin:0 0 26px;}
-  .hero-ctas{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:22px;}
-  .hero-trust{display:flex; gap:20px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;}
-  .hero-trust span{display:flex; align-items:center; gap:6px;}
-  .hero-trust span::before{content:'✓'; color:var(--forest); font-weight:700;}
+  .eyebrow::before{content:''; width:22px; height:2px; background:var(--copper); display:inline-block;}
+  .hero h1{font-size:clamp(34px,5vw,52px); line-height:1.06; margin:0 0 18px;}
+  .hero p.lede{font-size:17px; color:rgba(232,238,242,0.8); max-width:46ch; margin:0 0 26px;}
+  .hero-ctas{display:flex; gap:14px; flex-wrap:wrap;}
 
   .btn{
-    font-weight:600; font-size:14.5px; padding:13px 24px; border-radius:999px;
-    border:none; cursor:pointer; transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+    font-family:var(--font-mono);
+    font-weight:600; font-size:13.5px; letter-spacing:0.04em; text-transform:uppercase;
+    padding:14px 24px;
+    border:none; cursor:pointer; transition:filter .15s ease, transform .15s ease, border-color .15s ease, color .15s ease;
     display:inline-flex; align-items:center; gap:8px;
   }
-  .btn:active{transform:scale(0.97);}
-  .btn:hover{transform:translateY(-2px);}
-  .btn-primary{background:var(--gold); color:var(--forest-deep); box-shadow:0 8px 20px -8px rgba(232,163,61,0.7);}
-  .btn-primary:hover{background:var(--gold-deep);}
-  .btn-outline{background:transparent; color:var(--forest); border:1.5px solid var(--forest);}
-  .btn-outline:hover{background:var(--forest); color:var(--paper);}
-  .btn-clay{background:var(--clay); color:var(--white); box-shadow:0 8px 20px -8px rgba(181,83,60,0.55);}
-  .btn-clay:hover{background:var(--clay-deep);}
-  .btn-ghost{background:transparent; color:var(--ink-soft); border:1.5px dashed var(--sage-line); font-size:12.5px; padding:9px 16px;}
-  .btn-ghost:hover{border-color:var(--clay); color:var(--clay); transform:none;}
-  .btn:disabled{opacity:0.55; cursor:not-allowed; transform:none;}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--copper); color:var(--blueprint-navy); font-weight:700;}
+  .btn-primary:hover{filter:brightness(1.1);}
+  .btn-outline{background:transparent; color:var(--paper); border:1px solid rgba(232,238,242,0.4);}
+  .btn-outline:hover{border-color:var(--copper); color:var(--copper);}
+  .btn-clay{background:var(--blueprint-blue); color:var(--paper);}
+  .btn-clay:hover{filter:brightness(1.15);}
+  .btn:disabled{opacity:0.5; cursor:not-allowed;}
 
-  /* open-book visual — layered pages with a resting pin */
+  /* open-book visual */
   .book-visual{
-    position:relative; background:var(--forest);
-    border-radius:20px; padding:26px; box-shadow:var(--shadow-lg);
+    position:relative; background:var(--blueprint-navy);
+    border:1px solid rgba(232,238,242,0.25);
+    padding:26px;
     aspect-ratio:4/3;
   }
   .book-visual .page{
-    position:absolute; inset:26px; background:var(--white);
-    border-radius:10px; padding:22px 20px;
-    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+    position:absolute; inset:26px; background:var(--paper);
+    padding:22px 20px;
+    box-shadow:0 12px 28px -12px rgba(0,0,0,0.5);
   }
-  .book-visual .page.behind{
-    background:var(--paper-dim);
-    inset:34px 18px 18px 34px;
-    z-index:1;
-  }
-  .book-visual .page.front{z-index:2;}
   .book-visual .page::before{
     content:''; position:absolute; top:0; right:0; width:34px; height:34px;
-    background:linear-gradient(135deg, transparent 50%, var(--paper-dim) 50%);
-    border-bottom-left-radius:6px;
+    background:linear-gradient(135deg, transparent 50%, rgba(16,36,62,0.15) 50%);
   }
-  .book-visual .page .ln{height:8px; border-radius:4px; background:var(--sage); margin-bottom:10px;}
-  .book-visual .page .ln:nth-child(1){width:38%; background:var(--forest); opacity:0.7;}
+  .book-visual .page .ln{height:8px; background:rgba(76,134,174,0.35); margin-bottom:10px;}
+  .book-visual .page .ln:nth-child(1){width:38%; background:var(--blueprint-navy); opacity:0.7;}
   .book-visual .page .ln.short{width:60%;}
-  .book-visual .pin{
-    position:absolute; top:-10px; left:44px; width:26px; height:26px; border-radius:50% 50% 50% 4px;
-    background:var(--clay); transform:rotate(-45deg); z-index:3; box-shadow:var(--shadow);
-  }
-  .book-visual .pin::after{content:''; position:absolute; inset:7px; border-radius:50%; background:var(--white);}
   .book-visual .badge{
     position:absolute; bottom:-14px; left:26px;
-    background:var(--gold); color:var(--forest-deep);
-    font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600;
-    padding:8px 14px; border-radius:999px; box-shadow:var(--shadow); z-index:4;
+    background:var(--copper); color:var(--blueprint-navy);
+    font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:0.04em;
+    padding:8px 14px;
   }
 
   section{max-width:1080px; margin:0 auto; padding:40px 24px;}
   .section-head{margin-bottom:24px;}
-  .section-head h2{font-size:27px; margin:0 0 6px;}
-  .section-head p{color:var(--ink-soft); margin:0; max-width:60ch;}
+  .section-head h2{font-size:26px; margin:0 0 6px;}
+  .section-head p{color:rgba(232,238,242,0.75); margin:0; max-width:60ch;}
 
   /* ---------- panel / card shell used by auth + reader ---------- */
   .panel{
-    background:var(--white); border:1px solid var(--sage-line);
-    border-radius:var(--radius); box-shadow:var(--shadow);
+    background:rgba(232,238,242,0.04);
+    border:1px solid rgba(232,238,242,0.3);
   }
 
   /* ---------- auth ---------- */
   #auth-section .panel{max-width:440px; padding:30px; margin:0 auto;}
-  .tabs{display:flex; gap:6px; background:var(--paper-dim); padding:4px; border-radius:999px; margin-bottom:22px;}
+  .tabs{display:flex; gap:1px; background:rgba(232,238,242,0.25); border:1px solid rgba(232,238,242,0.25); margin-bottom:22px;}
   .tab{
-    flex:1; text-align:center; padding:9px 0; border-radius:999px; font-weight:600; font-size:13.5px;
-    cursor:pointer; color:var(--ink-soft); border:none; background:transparent; transition:background .15s ease, color .15s ease;
+    flex:1; text-align:center; padding:12px 0; font-weight:600; font-size:0.75rem;
+    font-family:var(--font-mono); letter-spacing:0.06em; text-transform:uppercase;
+    cursor:pointer; color:rgba(232,238,242,0.7); border:none; background:var(--blueprint-navy);
   }
-  .tab.active{background:var(--forest); color:var(--paper);}
-  .field{margin-bottom:14px;}
-  .field label{display:block; font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}
-  .field input, .field textarea{
-    width:100%; padding:11px 13px; border-radius:9px; border:1.5px solid var(--sage-line);
-    font-size:14.5px; background:var(--paper); color:var(--ink); font-family:inherit;
-    transition:border-color .15s ease, background .15s ease;
+  .tab.active{background:var(--copper); color:var(--blueprint-navy);}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-family:var(--font-mono); font-size:0.7rem; letter-spacing:0.08em; text-transform:uppercase; font-weight:500; color:var(--blueprint-line); margin-bottom:8px;}
+  .field input{
+    width:100%; padding:8px 2px; border:none; border-bottom:1px solid rgba(232,238,242,0.35);
+    font-size:14.5px; background:transparent; color:var(--paper); font-family:var(--font-body);
+    outline:none;
   }
-  .field textarea{resize:vertical; min-height:96px; line-height:1.5;}
-  .field input:focus, .field textarea:focus{border-color:var(--gold); background:var(--white);}
-  .field-hint{font-size:12px; color:var(--ink-soft); margin-top:5px;}
-  .form-msg{font-size:13.5px; padding:10px 12px; border-radius:9px; margin-bottom:14px; display:none;}
-  .form-msg.error{display:block; background:#F7E3DE; color:#8A3A24; border:1px solid #E3B5A5;}
-  .form-msg.success{display:block; background:#E4EEDD; color:#2E5522; border:1px solid #BBD6A6;}
-  .form-msg.info{display:block; background:#FCEFD9; color:#8A5A0E; border:1px solid #EFCE96;}
+  .field input:focus{border-color:var(--copper);}
+  .field-hint{font-size:12px; color:rgba(232,238,242,0.55); margin-top:6px;}
+  .form-msg{font-family:var(--font-mono); font-size:13px; padding:10px 12px; margin-bottom:16px; display:none;}
+  .form-msg.error{display:block; background:rgba(180,69,58,0.1); color:var(--err); border:1px solid rgba(180,69,58,0.4);}
+  .form-msg.success{display:block; background:rgba(63,143,95,0.08); color:var(--ok); border:1px solid rgba(63,143,95,0.3);}
 
   /* ---------- reader ---------- */
   #reader-section{display:none;}
-  .reader-shell{padding:0; overflow:hidden;}
+  .reader-shell{padding:0;}
   .reader-top{
     display:flex; align-items:center; justify-content:space-between; gap:12px;
-    padding:18px 26px; border-bottom:1px solid var(--sage-line); flex-wrap:wrap;
+    padding:18px 26px; border-bottom:1px solid rgba(232,238,242,0.25); flex-wrap:wrap;
   }
-  .reader-top-left{display:flex; align-items:center; gap:14px;}
   .trail-marker{
-    width:44px; height:44px; border-radius:50%; flex-shrink:0;
-    background:var(--forest); color:var(--paper);
+    width:44px; height:44px; flex-shrink:0;
+    background:var(--copper); color:var(--blueprint-navy);
     display:flex; align-items:center; justify-content:center;
-    font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13px;
-    border:3px solid var(--gold);
+    font-family:var(--font-mono); font-weight:700; font-size:13px;
+    border:3px solid rgba(232,238,242,0.3);
   }
-  .page-meta{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);}
-  .reader-top-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
-
-  /* trail progress — dotted path echoing the trail-marker motif */
-  .trail-progress{
-    display:flex; align-items:center; gap:7px; padding:12px 26px;
-    border-bottom:1px solid var(--sage-line); overflow-x:auto;
-    background:var(--paper-dim);
-  }
-  .trail-dot{
-    width:11px; height:11px; border-radius:50%; flex-shrink:0; cursor:pointer;
-    background:var(--sage-line); border:none; padding:0; position:relative;
-    transition:transform .15s ease;
-  }
-  .trail-dot:hover{transform:scale(1.3);}
-  .trail-dot.read{background:var(--forest);}
-  .trail-dot.current{background:var(--gold); box-shadow:0 0 0 4px rgba(232,163,61,0.28);}
-  .trail-dot.locked{background:var(--white); border:1.5px dashed var(--clay); cursor:default;}
-  .trail-dot.locked:hover{transform:none;}
-
+  .page-meta{font-family:var(--font-mono); font-size:12px; color:rgba(232,238,242,0.6);}
   .reader-body{padding:30px 34px; min-height:280px; position:relative;}
-  .reader-body p{margin:0 0 16px; font-size:16px;}
+  .reader-body p{margin:0 0 16px; font-size:16px; color:rgba(232,238,242,0.9);}
   .reader-nav{
     display:flex; align-items:center; justify-content:space-between;
-    padding:16px 26px; border-top:1px solid var(--sage-line); gap:12px; flex-wrap:wrap;
+    padding:16px 26px; border-top:1px solid rgba(232,238,242,0.25); gap:12px; flex-wrap:wrap;
   }
 
   .loading-line{
-    height:12px; border-radius:6px; background:linear-gradient(90deg, var(--paper-dim) 25%, var(--sage) 37%, var(--paper-dim) 63%);
+    height:12px; background:linear-gradient(90deg, rgba(232,238,242,0.06) 25%, rgba(232,238,242,0.16) 37%, rgba(232,238,242,0.06) 63%);
     background-size:400% 100%; animation:shimmer 1.4s ease infinite; margin-bottom:12px;
   }
   @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
 
   /* ---------- paywall overlay ---------- */
   .paywall{
-    text-align:center; padding:44px 20px; background:var(--paper-dim);
-    border-radius:var(--radius); margin:10px 0;
+    text-align:center; padding:40px 20px; background:rgba(232,238,242,0.04);
+    border:1px dashed rgba(232,238,242,0.35); margin:10px 0;
   }
   .paywall .lock-badge{
-    width:52px; height:52px; border-radius:50%; background:var(--clay); color:var(--white);
-    display:flex; align-items:center; justify-content:center; margin:0 auto 16px; font-size:22px;
+    width:52px; height:52px; background:var(--blueprint-blue); color:var(--paper);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 16px; font-size:20px;
   }
-  .paywall h3{margin:0 0 8px; font-size:21px;}
-  .paywall p{color:var(--ink-soft); margin:0 0 20px; font-size:14.5px;}
+  .paywall h3{margin:0 0 8px; font-size:20px;}
+  .paywall p{color:rgba(232,238,242,0.75); margin:0 0 20px; font-size:14.5px;}
   .price-tag{
-    display:inline-block; font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:15px;
-    background:var(--gold); color:var(--forest-deep); padding:6px 14px; border-radius:999px; margin-bottom:18px;
+    display:inline-block; font-family:var(--font-mono); font-weight:700; font-size:15px;
+    background:var(--copper); color:var(--blueprint-navy); padding:8px 16px; margin-bottom:18px;
   }
 
   /* ---------- personality popup (field-note card) ---------- */
   .modal-backdrop{
-    display:none; position:fixed; inset:0; background:rgba(18,35,24,0.55); z-index:80;
+    display:none; position:fixed; inset:0; background:rgba(11,27,43,0.65); z-index:80;
     align-items:center; justify-content:center; padding:20px;
   }
   .modal-backdrop.open{display:flex;}
   .field-note{
-    background:var(--white); max-width:380px; width:100%; border-radius:12px;
-    box-shadow:var(--shadow-lg); position:relative; overflow:hidden;
-    transform:rotate(-0.6deg);
-    border:1px solid var(--sage-line);
+    background:var(--paper); max-width:380px; width:100%;
+    box-shadow:0 24px 50px -18px rgba(0,0,0,0.6); position:relative; overflow:hidden;
+    border:1px solid rgba(16,36,62,0.2);
   }
   .field-note::before{
     content:''; position:absolute; top:0; left:0; right:0; height:6px;
-    background:repeating-linear-gradient(90deg, var(--gold) 0 14px, transparent 14px 20px);
+    background:repeating-linear-gradient(90deg, var(--copper) 0 14px, transparent 14px 20px);
   }
-  .field-note .fn-close, .report-note .fn-close{
-    position:absolute; top:12px; right:12px; background:var(--forest); color:var(--paper);
+  .field-note .fn-close{
+    position:absolute; top:12px; right:12px; background:var(--blueprint-navy); color:var(--paper);
     width:26px; height:26px; border-radius:50%; border:none; cursor:pointer; font-size:14px;
-    display:flex; align-items:center; justify-content:center; z-index:2;
+    display:flex; align-items:center; justify-content:center;
   }
   .field-note img{
-    width:100%; height:190px; object-fit:cover; display:block; background:var(--sage);
+    width:100%; height:190px; object-fit:cover; display:block; background:rgba(16,36,62,0.1);
   }
-  .field-note .fn-body{padding:20px 22px 24px;}
-  .fn-eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.12em; color:var(--clay); font-weight:600; text-transform:uppercase;}
-  .field-note h3{margin:6px 0 12px; font-size:21px;}
-  .fn-label{font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--forest); margin:14px 0 4px;}
+  .field-note .fn-body{padding:20px 22px 24px; color:var(--ink);}
+  .fn-eyebrow{font-family:var(--font-mono); font-size:11px; letter-spacing:0.12em; color:var(--blueprint-blue); font-weight:700; text-transform:uppercase;}
+  .field-note h3{margin:6px 0 12px; font-size:21px; color:var(--ink);}
+  .fn-label{font-family:var(--font-mono); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--blueprint-navy); margin:14px 0 4px;}
   .fn-label:first-of-type{margin-top:0;}
-  .field-note p{margin:0; font-size:14px; color:var(--ink-soft);}
-
-  /* ---------- trail report card (correction/suggestion feature) ---------- */
-  .report-note{
-    background:var(--white); max-width:440px; width:100%; border-radius:12px;
-    box-shadow:var(--shadow-lg); position:relative; overflow:hidden;
-    border:1px solid var(--sage-line);
-  }
-  .report-note::before{
-    content:''; position:absolute; top:0; left:0; right:0; height:6px;
-    background:repeating-linear-gradient(90deg, var(--clay) 0 14px, transparent 14px 20px);
-  }
-  .rn-header{padding:26px 26px 0;}
-  .rn-header h3{margin:6px 0 0; font-size:20px;}
-  .report-note .tabs{margin:18px 22px 4px;}
-  .suggestion-item{
-    border:1px solid var(--sage-line); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:var(--paper);
-  }
-  .suggestion-item .si-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
-  .status-pill{
-    font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:600; letter-spacing:0.05em;
-    padding:3px 9px; border-radius:999px; text-transform:uppercase;
-  }
-  .status-pill.pending{background:#FCEFD9; color:#8A5A0E;}
-  .status-pill.reviewed{background:#DDE7F5; color:#2A4B7A;}
-  .status-pill.applied{background:#E4EEDD; color:#2E5522;}
-  .status-pill.dismissed{background:#EDE7DE; color:#6B6252;}
-  .suggestion-item p{margin:0; font-size:13.5px; color:var(--ink-soft);}
-  .suggestion-empty{font-size:13.5px; color:var(--ink-soft); text-align:center; padding:20px 0;}
+  .field-note p{margin:0; font-size:14px; color:rgba(11,27,43,0.7);}
 
   /* ---------- status banner (payment result) ---------- */
   #status-banner{
-    display:none; max-width:1080px; margin:18px auto 0; padding:14px 20px; border-radius:12px;
-    font-size:14px; font-weight:500; align-items:center; gap:10px;
+    display:none; max-width:1080px; margin:18px auto 0; padding:14px 20px;
+    font-family:var(--font-mono); font-size:13.5px; font-weight:500; align-items:center; gap:10px;
   }
   #status-banner.show{display:flex;}
-  #status-banner.ok{background:#E4EEDD; color:#2E5522; border:1px solid #BBD6A6;}
-  #status-banner.pending{background:#FCEFD9; color:#8A5A0E; border:1px solid #EFCE96;}
-  #status-banner.fail{background:#F7E3DE; color:#8A3A24; border:1px solid #E3B5A5;}
+  #status-banner.ok{background:rgba(63,143,95,0.1); color:var(--ok); border:1px solid rgba(63,143,95,0.3);}
+  #status-banner.pending{background:rgba(201,123,61,0.12); color:var(--copper); border:1px solid rgba(201,123,61,0.4);}
+  #status-banner.fail{background:rgba(180,69,58,0.1); color:var(--err); border:1px solid rgba(180,69,58,0.4);}
 
   footer{
-    margin-top:60px; padding:34px 24px; text-align:center;
-    color:var(--ink-soft); font-size:13px; border-top:1px solid var(--sage-line);
+    margin-top:60px; padding:32px 24px; text-align:center;
+    color:rgba(232,238,242,0.55); font-family:var(--font-mono); font-size:13px; border-top:1px solid rgba(232,238,242,0.2);
   }
-  footer .footer-links{display:flex; gap:18px; justify-content:center; margin-bottom:10px; font-family:'IBM Plex Mono',monospace; font-size:11.5px;}
-  footer .footer-links a{text-decoration:none; color:var(--forest); cursor:pointer;}
-  footer .footer-links a:hover{color:var(--clay);}
 
   @media (max-width:760px){
     .hero{grid-template-columns:1fr; padding-top:36px;}
     .book-visual{order:-1; max-width:320px; margin:0 auto;}
     .reader-body{padding:22px 18px;}
     .reader-top, .reader-nav{padding:14px 18px;}
-    .trail-progress{padding:10px 18px;}
-    .rn-header{padding:22px 18px 0;}
-    .report-note .tabs{margin:16px 18px 4px;}
-    #form-report, #report-list{padding-left:18px !important; padding-right:18px !important;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{transition:none !important;}
   }
 </style>
 </head>
@@ -395,8 +316,8 @@
 
 <header>
   <div class="brand">
-    <div class="brand-mark">CU</div>
-    <div class="brand-text">Welcome to Chuka Campus<small>NEW JOINER'S FIELD GUIDE</small></div>
+    <div class="brand-mark"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-loVvg1gjtGEf2OPgvvyiyBdGpVH40iK-GTboGl7sZg&s" alt="Chuka University logo"></div>
+    <div class="brand-text">Welcome to Chuka Campus<small>New joiner's field guide</small></div>
   </div>
   <div id="account-pill" onclick="onAccountPillClick()">Sign in / Register</div>
 </header>
@@ -405,8 +326,8 @@
 
 <main>
   <!-- ============ HERO ============ -->
-  <section class="hero topo-bg" id="hero">
-    <div class="reveal" id="hero-copy">
+  <section class="hero" id="hero">
+    <div>
       <div class="eyebrow">Est. for every new Chuka student</div>
       <h1>Everything you need to know before your first week at Chuka.</h1>
       <p class="lede">A short, honest guide to the campus — where to go, who's who, and what nobody tells you on orientation day. Read the first two pages free. Unlock the rest for <strong>KSH 100</strong>.</p>
@@ -414,31 +335,24 @@
         <button class="btn btn-primary" onclick="scrollToReader()">Start reading — free</button>
         <button class="btn btn-outline" onclick="openAuth('register')">Create an account</button>
       </div>
-      <div class="hero-trust">
-        <span>Free preview, no card needed</span>
-        <span>One-time KSH 100 unlock</span>
-        <span>Written by Chuka students</span>
-      </div>
     </div>
-    <div class="book-visual reveal" id="hero-visual">
-      <div class="page behind"></div>
-      <div class="page front">
+    <div class="book-visual">
+      <div class="page">
         <div class="ln"></div>
         <div class="ln"></div>
         <div class="ln short"></div>
         <div class="ln"></div>
         <div class="ln short"></div>
       </div>
-      <div class="pin"></div>
       <div class="badge">PAGE 01 OF MANY</div>
     </div>
   </section>
 
   <!-- ============ AUTH ============ -->
-  <section id="auth-section" class="reveal">
+  <section id="auth-section">
     <div class="section-head" style="text-align:center;">
       <h2>Sign in or create your account</h2>
-      <p style="margin:0 auto;">You'll need this to save your progress, unlock the full book, and report corrections.</p>
+      <p style="margin:0 auto;">You'll need this to save your progress and unlock the full book after paying.</p>
     </div>
     <div class="panel">
       <div class="tabs">
@@ -491,18 +405,14 @@
     </div>
     <div class="panel reader-shell">
       <div class="reader-top">
-        <div class="reader-top-left">
+        <div style="display:flex; align-items:center; gap:14px;">
           <div class="trail-marker" id="page-marker">01</div>
           <div>
             <div class="mono page-meta" id="page-meta">PAGE 1 OF —</div>
           </div>
         </div>
-        <div class="reader-top-right">
-          <div id="paid-pill" class="mono page-meta" style="display:none; color:var(--forest); font-weight:600;">✓ FULL ACCESS UNLOCKED</div>
-          <button class="btn btn-ghost" onclick="openReportModal()">🚩 Report a fix on this page</button>
-        </div>
+        <div id="paid-pill" class="mono page-meta" style="display:none; color:var(--copper); font-weight:600;">✓ FULL ACCESS UNLOCKED</div>
       </div>
-      <div class="trail-progress" id="trail-progress" aria-label="Page progress"></div>
       <div class="reader-body" id="reader-body">
         <div class="loading-line" style="width:90%;"></div>
         <div class="loading-line" style="width:75%;"></div>
@@ -532,51 +442,15 @@
   </div>
 </div>
 
-<!-- ============ TRAIL REPORT MODAL (suggest a correction) ============ -->
-<div class="modal-backdrop" id="report-modal">
-  <div class="report-note">
-    <button class="fn-close" onclick="closeReportModal()" aria-label="Close">✕</button>
-    <div class="rn-header">
-      <div class="fn-eyebrow">Trail report · page <span id="report-page-num">1</span></div>
-      <h3>Spotted something to fix?</h3>
-    </div>
-    <div class="tabs">
-      <button class="tab active" id="tab-report-new" onclick="switchReportTab('new')">Send a note</button>
-      <button class="tab" id="tab-report-mine" onclick="switchReportTab('mine')">My reports</button>
-    </div>
-
-    <div id="report-msg" class="form-msg" style="margin:0 22px 12px;"></div>
-
-    <form id="form-report" style="padding:0 22px 24px;" onsubmit="return handleSubmitReport(event)">
-      <div class="field">
-        <label for="report-text">What should change?</label>
-        <textarea id="report-text" maxlength="2000" placeholder="e.g. &quot;The opening hours for the library are wrong — it's actually open until 10pm.&quot;" required oninput="updateCharCount()"></textarea>
-        <div class="field-hint" id="report-charcount">0 / 2000</div>
-      </div>
-      <button class="btn btn-clay" style="width:100%; justify-content:center;" type="submit">Send report</button>
-      <p style="font-size:12px; color:var(--ink-soft); margin:12px 0 0;">This logs your note for a human to review — nothing changes on the page automatically.</p>
-    </form>
-
-    <div id="report-list" style="display:none; padding:0 22px 24px; max-height:340px; overflow-y:auto;">
-      <div id="report-list-body"></div>
-    </div>
-  </div>
-</div>
-
 <footer>
-  <div class="footer-links">
-    <a onclick="scrollToReader()">Read the guide</a>
-    <a onclick="openAuth('login')">Sign in</a>
-    <a onclick="openReportModal()">Report a correction</a>
-  </div>
   Welcome to Chuka Campus — a guide made by students, for students. · Payments secured by Pesapal
 </footer>
 
 <script>
 /* ================================================================
-   CONFIG — fill this in before deploying
+   CONFIG — fill these in before deploying
    ================================================================ */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwm1gCMUbgQbAmJcdVMRxokRcupgNn0QPsby4Z9qbgD2yynNnwvNcw27j3-sdh8RlkImw/exec"; // e.g. https://script.google.com/macros/s/AKfycb.../exec
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyTN5ZjbOMTJ1pSPUX6w2rQbmGZAMPsZa1m_-Na0LMxCekjXzEhf5_kiebnZd9yxle_/exec"; // e.g. https://script.google.com/macros/s/AKfycb.../exec
 
 /* ================================================================
    STATE
@@ -590,9 +464,7 @@ const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwm1gCMUbgQbAmJ
 let session = loadSession();
 let currentPage = 1;
 let totalPages = null;
-let freePagesCount = 2;
 let shownPersonalityForPage = new Set();
-let readPages = new Set();
 
 function loadSession(){
   try{
@@ -638,25 +510,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderAccountPill();
   handlePaymentReturn();   // in case we've just been redirected back from Pesapal
   loadPage(1);
-  initReveal();
 });
-
-function initReveal(){
-  const targets = document.querySelectorAll('.reveal');
-  if(!('IntersectionObserver' in window)){
-    targets.forEach(el => el.classList.add('in'));
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if(entry.isIntersecting){
-        entry.target.classList.add('in');
-        io.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.15 });
-  targets.forEach(el => io.observe(el));
-}
 
 function renderAccountPill(){
   const pill = document.getElementById('account-pill');
@@ -753,13 +607,10 @@ async function loadPage(page){
   const data = await apiGet({ action:'getPage', page, identifier: session ? session.identifier : '' });
 
   if(data.totalPages) totalPages = data.totalPages;
-  if(data.freePages) freePagesCount = data.freePages;
 
   if(!data.success && data.requiresPayment){
-    currentPage = page;
     renderPaywall(data);
     updateNavState(page, data.totalPages, data.freePages);
-    renderTrailProgress(data.totalPages, data.freePages, page);
     return;
   }
   if(!data.success){
@@ -768,7 +619,6 @@ async function loadPage(page){
   }
 
   currentPage = data.page;
-  readPages.add(data.page);
   document.getElementById('page-marker').textContent = String(data.page).padStart(2,'0');
   document.getElementById('page-meta').textContent = 'PAGE ' + data.page + ' OF ' + data.totalPages;
   document.getElementById('paid-pill').style.display = session && session.paidStatus ? 'block' : 'none';
@@ -782,7 +632,6 @@ async function loadPage(page){
     .join('');
 
   updateNavState(data.page, data.totalPages, data.freePages);
-  renderTrailProgress(data.totalPages, data.freePages, data.page);
   loadPersonality(data.page);
 }
 
@@ -799,7 +648,7 @@ function renderPaywall(data){
       <div>
         <button class="btn btn-clay" onclick="startPayment()" id="btn-pay">Unlock full book — pay with Pesapal</button>
       </div>
-      ${session ? '' : '<p style="margin-top:16px; font-size:13px;">You\'ll need to <a href="#auth-section" onclick="scrollToAuth()" style="color:var(--forest); font-weight:600;">sign in or register</a> first.</p>'}
+      ${session ? '' : '<p style="margin-top:16px; font-size:13px;">You\'ll need to <a href="#auth-section" onclick="scrollToAuth()" style="color:var(--copper); font-weight:600;">sign in or register</a> first.</p>'}
     </div>`;
 }
 
@@ -817,28 +666,6 @@ function changePage(delta){
   if(totalPages && next > totalPages) return;
   loadPage(next);
   document.getElementById('reader-section').scrollIntoView({behavior:'smooth', block:'start'});
-}
-
-/* ---------------------------------------------------------------
-   TRAIL PROGRESS — a row of dots echoing the trail-marker motif.
-   Filled = read, gold = current, dashed outline = still locked.
-   Readers can tap any already-unlocked dot to jump straight there.
-   --------------------------------------------------------------- */
-function renderTrailProgress(total, freePages, current){
-  const wrap = document.getElementById('trail-progress');
-  if(!total){ wrap.innerHTML = ''; return; }
-  const paid = session && session.paidStatus;
-  let html = '';
-  for(let p = 1; p <= total; p++){
-    const locked = !paid && freePages && p > freePages;
-    const classes = ['trail-dot'];
-    if(p === current) classes.push('current');
-    else if(readPages.has(p)) classes.push('read');
-    if(locked) classes.push('locked');
-    const title = locked ? 'Page ' + p + ' — unlock the full guide to read this' : 'Go to page ' + p;
-    html += `<button class="${classes.join(' ')}" title="${title}" ${locked ? 'disabled' : ''} onclick="loadPage(${p})"></button>`;
-  }
-  wrap.innerHTML = html;
 }
 
 /* ================================================================
@@ -864,101 +691,6 @@ function openPersonalityModal(data){
 }
 function closePersonalityModal(){
   document.getElementById('personality-modal').classList.remove('open');
-}
-
-/* ================================================================
-   TRAIL REPORT — reader-submitted corrections (Suggestions sheet)
-   ================================================================ */
-function openReportModal(){
-  document.getElementById('report-page-num').textContent = currentPage || 1;
-  switchReportTab('new');
-  document.getElementById('report-text').value = '';
-  updateCharCount();
-  hideReportMsg();
-  if(!session){
-    showReportMsg('Sign in first so we know who to credit for the fix.', 'info');
-  }
-  document.getElementById('report-modal').classList.add('open');
-}
-function closeReportModal(){
-  document.getElementById('report-modal').classList.remove('open');
-}
-function switchReportTab(which){
-  document.getElementById('tab-report-new').classList.toggle('active', which==='new');
-  document.getElementById('tab-report-mine').classList.toggle('active', which==='mine');
-  document.getElementById('form-report').style.display = which==='new' ? 'block' : 'none';
-  document.getElementById('report-list').style.display = which==='mine' ? 'block' : 'none';
-  if(which === 'mine') loadMySuggestions();
-}
-function updateCharCount(){
-  const len = document.getElementById('report-text').value.length;
-  document.getElementById('report-charcount').textContent = len + ' / 2000';
-}
-function showReportMsg(text, type){
-  const el = document.getElementById('report-msg');
-  el.textContent = text;
-  el.className = 'form-msg ' + type;
-}
-function hideReportMsg(){
-  document.getElementById('report-msg').className = 'form-msg';
-}
-
-async function handleSubmitReport(evt){
-  evt.preventDefault();
-  hideReportMsg();
-  if(!session){
-    showReportMsg('Please sign in before sending a correction.', 'error');
-    return false;
-  }
-  const text = document.getElementById('report-text').value.trim();
-  if(!text) return false;
-
-  const btn = evt.target.querySelector('button[type=submit]');
-  btn.disabled = true; btn.textContent = 'Sending…';
-  try{
-    const data = await apiPost({ action:'submitSuggestion', identifier: session.identifier, page: currentPage, text });
-    if(!data.success){
-      showReportMsg(data.error || 'Could not send your report.', 'error');
-      return false;
-    }
-    showReportMsg('Thanks — logged for review. We\'ll take a look.', 'success');
-    document.getElementById('report-text').value = '';
-    updateCharCount();
-  }catch(e){
-    showReportMsg('Network error — please try again.', 'error');
-  }finally{
-    btn.disabled = false; btn.textContent = 'Send report';
-  }
-  return false;
-}
-
-async function loadMySuggestions(){
-  const listBody = document.getElementById('report-list-body');
-  if(!session){
-    listBody.innerHTML = '<p class="suggestion-empty">Sign in to see reports you\'ve sent.</p>';
-    return;
-  }
-  listBody.innerHTML = '<div class="loading-line" style="width:100%;"></div><div class="loading-line" style="width:80%;"></div>';
-  try{
-    const data = await apiGet({ action:'getMySuggestions', identifier: session.identifier });
-    if(!data.success || !data.suggestions || data.suggestions.length === 0){
-      listBody.innerHTML = '<p class="suggestion-empty">You haven\'t reported anything yet.</p>';
-      return;
-    }
-    listBody.innerHTML = data.suggestions.map(s => {
-      const status = (s.status || 'Pending').toLowerCase();
-      return `
-        <div class="suggestion-item">
-          <div class="si-top">
-            <span class="mono" style="font-size:11.5px; color:var(--ink-soft);">PAGE ${escapeHtml(String(s.page))}</span>
-            <span class="status-pill ${status}">${escapeHtml(s.status || 'Pending')}</span>
-          </div>
-          <p>${escapeHtml(s.text)}</p>
-        </div>`;
-    }).join('');
-  }catch(e){
-    listBody.innerHTML = '<p class="suggestion-empty">Could not load your reports right now.</p>';
-  }
 }
 
 /* ================================================================
