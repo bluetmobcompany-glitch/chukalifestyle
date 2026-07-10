@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Welcome to Chuka Campus — Guide Book</title>
+<meta name="description" content="The new-joiner's guide to Chuka University campus — read the first two pages free, unlock the rest for KSH 100." />
+
+<!--
+  ============================================================
+  INDEX.HTML — Welcome to Chuka Campus
+  ------------------------------------------------------------
+  This is the whole frontend: one static file for GitHub Pages.
+  It talks to your Apps Script Web App (Code.gs + Pesapal.gs)
+  over fetch(). No build step, no frameworks.
+
+  BEFORE THIS WORKS, set the two constants at the top of the
+  <script> block below:
+    APPS_SCRIPT_URL  -> your deployed Web App URL
+    (Config sheet)   -> CALLBACK_URL should be THIS page's URL,
+                         e.g. https://yourusername.github.io/chuka-guide/
+
+  ROUTES THIS PAGE EXPECTS FROM YOUR APPS SCRIPT ROUTER:
+    GET  ?action=checkStatus&identifier=...
+    GET  ?action=getPage&page=&identifier=
+    GET  ?action=getPersonality&page=
+    GET  ?action=verifyPayment&orderTrackingId=...   (calls verifyPayment() in Pesapal.gs)
+    POST { action: "register", name, phone, email, password }
+    POST { action: "login", identifier, password }
+    POST { action: "initiatePayment", identifier, name, email, phone }  (calls initiatePesapalPayment())
+  If "verifyPayment" / "initiatePayment" aren't wired into your
+  doGet/doPost switch statements yet, add two cases there that
+  call verifyPayment(e.parameter.orderTrackingId) and
+  initiatePesapalPayment(body) respectively — this page assumes
+  they exist.
+  ============================================================
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --forest:#1F3B2C;
+    --forest-deep:#122318;
+    --gold:#E8A33D;
+    --gold-deep:#C9822B;
+    --clay:#B5533C;
+    --paper:#F6F1E4;
+    --paper-dim:#EFE8D6;
+    --ink:#24211D;
+    --ink-soft:#5B5648;
+    --sage:#DCE5D5;
+    --sage-line:#B9C7AE;
+    --white:#FFFDF8;
+    --radius:14px;
+    --shadow: 0 12px 30px -14px rgba(18,35,24,0.35);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    line-height:1.55;
+  }
+  h1,h2,h3,.display{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    color:var(--forest-deep);
+  }
+  .mono{
+    font-family:'IBM Plex Mono',monospace;
+    letter-spacing:0.06em;
+  }
+  a{color:inherit;}
+  button{font-family:inherit;}
+  :focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
+
+  /* ---------- topo texture (signature background motif) ---------- */
+  .topo-bg{
+    background-image:
+      radial-gradient(circle at 15% 20%, transparent 24px, rgba(31,59,44,0.05) 25px, transparent 26px),
+      radial-gradient(circle at 15% 20%, transparent 44px, rgba(31,59,44,0.05) 45px, transparent 46px),
+      radial-gradient(circle at 15% 20%, transparent 64px, rgba(31,59,44,0.045) 65px, transparent 66px);
+    background-repeat:no-repeat;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    position:sticky; top:0; z-index:40;
+    background:var(--forest);
+    color:var(--paper);
+    padding:14px 24px;
+    display:flex; align-items:center; justify-content:space-between;
+    box-shadow:var(--shadow);
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px; height:34px; border-radius:50%;
+    background:var(--gold);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--forest-deep); font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13px;
+  }
+  .brand-text{font-family:'Fraunces',serif; font-weight:600; font-size:19px; color:var(--paper);}
+  .brand-text small{display:block; font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.12em; color:var(--sage); font-weight:500;}
+  #account-pill{
+    font-family:'IBM Plex Mono',monospace; font-size:12px;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.18);
+    padding:8px 14px; border-radius:999px;
+    display:flex; align-items:center; gap:10px; cursor:pointer;
+    color:var(--paper);
+  }
+  #account-pill:hover{background:rgba(255,255,255,0.14);}
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:64px 24px 48px;
+    max-width:1080px; margin:0 auto;
+    display:grid; grid-template-columns:1.1fr 0.9fr; gap:48px; align-items:center;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.16em;
+    text-transform:uppercase; color:var(--clay); font-weight:600;
+    display:flex; align-items:center; gap:8px; margin-bottom:14px;
+  }
+  .eyebrow::before{content:''; width:22px; height:2px; background:var(--clay); display:inline-block;}
+  .hero h1{font-size:clamp(34px,5vw,52px); line-height:1.06; margin:0 0 18px;}
+  .hero p.lede{font-size:17px; color:var(--ink-soft); max-width:46ch; margin:0 0 26px;}
+  .hero-ctas{display:flex; gap:14px; flex-wrap:wrap;}
+
+  .btn{
+    font-weight:600; font-size:14.5px; padding:13px 24px; border-radius:999px;
+    border:none; cursor:pointer; transition:transform .15s ease, box-shadow .15s ease;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--gold); color:var(--forest-deep); box-shadow:0 8px 20px -8px rgba(232,163,61,0.7);}
+  .btn-primary:hover{background:var(--gold-deep);}
+  .btn-outline{background:transparent; color:var(--forest); border:1.5px solid var(--forest);}
+  .btn-outline:hover{background:var(--forest); color:var(--paper);}
+  .btn-clay{background:var(--clay); color:var(--white);}
+  .btn-clay:hover{background:#9c4530;}
+  .btn:disabled{opacity:0.55; cursor:not-allowed;}
+
+  /* open-book visual */
+  .book-visual{
+    position:relative; background:var(--forest);
+    border-radius:20px; padding:26px; box-shadow:var(--shadow);
+    aspect-ratio:4/3;
+  }
+  .book-visual .page{
+    position:absolute; inset:26px; background:var(--white);
+    border-radius:10px; padding:22px 20px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+  }
+  .book-visual .page::before{
+    content:''; position:absolute; top:0; right:0; width:34px; height:34px;
+    background:linear-gradient(135deg, transparent 50%, var(--paper-dim) 50%);
+    border-bottom-left-radius:6px;
+  }
+  .book-visual .page .ln{height:8px; border-radius:4px; background:var(--sage); margin-bottom:10px;}
+  .book-visual .page .ln:nth-child(1){width:38%; background:var(--forest); opacity:0.7;}
+  .book-visual .page .ln.short{width:60%;}
+  .book-visual .badge{
+    position:absolute; bottom:-14px; left:26px;
+    background:var(--gold); color:var(--forest-deep);
+    font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600;
+    padding:8px 14px; border-radius:999px; box-shadow:var(--shadow);
+  }
+
+  section{max-width:1080px; margin:0 auto; padding:40px 24px;}
+  .section-head{margin-bottom:24px;}
+  .section-head h2{font-size:26px; margin:0 0 6px;}
+  .section-head p{color:var(--ink-soft); margin:0; max-width:60ch;}
+
+  /* ---------- panel / card shell used by auth + reader ---------- */
+  .panel{
+    background:var(--white); border:1px solid var(--sage-line);
+    border-radius:var(--radius); box-shadow:var(--shadow);
+  }
+
+  /* ---------- auth ---------- */
+  #auth-section .panel{max-width:440px; padding:30px; margin:0 auto;}
+  .tabs{display:flex; gap:6px; background:var(--paper-dim); padding:4px; border-radius:999px; margin-bottom:22px;}
+  .tab{
+    flex:1; text-align:center; padding:9px 0; border-radius:999px; font-weight:600; font-size:13.5px;
+    cursor:pointer; color:var(--ink-soft); border:none; background:transparent;
+  }
+  .tab.active{background:var(--forest); color:var(--paper);}
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}
+  .field input{
+    width:100%; padding:11px 13px; border-radius:9px; border:1.5px solid var(--sage-line);
+    font-size:14.5px; background:var(--paper); color:var(--ink);
+  }
+  .field input:focus{border-color:var(--gold); background:var(--white);}
+  .field-hint{font-size:12px; color:var(--ink-soft); margin-top:5px;}
+  .form-msg{font-size:13.5px; padding:10px 12px; border-radius:9px; margin-bottom:14px; display:none;}
+  .form-msg.error{display:block; background:#F7E3DE; color:#8A3A24; border:1px solid #E3B5A5;}
+  .form-msg.success{display:block; background:#E4EEDD; color:#2E5522; border:1px solid #BBD6A6;}
+
+  /* ---------- reader ---------- */
+  #reader-section{display:none;}
+  .reader-shell{padding:0;}
+  .reader-top{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:18px 26px; border-bottom:1px solid var(--sage-line); flex-wrap:wrap;
+  }
+  .trail-marker{
+    width:44px; height:44px; border-radius:50%; flex-shrink:0;
+    background:var(--forest); color:var(--paper);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13px;
+    border:3px solid var(--gold);
+  }
+  .page-meta{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);}
+  .reader-body{padding:30px 34px; min-height:280px; position:relative;}
+  .reader-body p{margin:0 0 16px; font-size:16px;}
+  .reader-nav{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 26px; border-top:1px solid var(--sage-line); gap:12px; flex-wrap:wrap;
+  }
+
+  .loading-line{
+    height:12px; border-radius:6px; background:linear-gradient(90deg, var(--paper-dim) 25%, var(--sage) 37%, var(--paper-dim) 63%);
+    background-size:400% 100%; animation:shimmer 1.4s ease infinite; margin-bottom:12px;
+  }
+  @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
+
+  /* ---------- paywall overlay ---------- */
+  .paywall{
+    text-align:center; padding:40px 20px; background:var(--paper-dim);
+    border-radius:var(--radius); margin:10px 0;
+  }
+  .paywall .lock-badge{
+    width:52px; height:52px; border-radius:50%; background:var(--clay); color:var(--white);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 16px; font-size:22px;
+  }
+  .paywall h3{margin:0 0 8px; font-size:20px;}
+  .paywall p{color:var(--ink-soft); margin:0 0 20px; font-size:14.5px;}
+  .price-tag{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:15px;
+    background:var(--gold); color:var(--forest-deep); padding:6px 14px; border-radius:999px; margin-bottom:18px;
+  }
+
+  /* ---------- personality popup (field-note card) ---------- */
+  .modal-backdrop{
+    display:none; position:fixed; inset:0; background:rgba(18,35,24,0.55); z-index:80;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-backdrop.open{display:flex;}
+  .field-note{
+    background:var(--white); max-width:380px; width:100%; border-radius:12px;
+    box-shadow:0 24px 50px -18px rgba(0,0,0,0.45); position:relative; overflow:hidden;
+    transform:rotate(-0.6deg);
+    border:1px solid var(--sage-line);
+  }
+  .field-note::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:6px;
+    background:repeating-linear-gradient(90deg, var(--gold) 0 14px, transparent 14px 20px);
+  }
+  .field-note .fn-close{
+    position:absolute; top:12px; right:12px; background:var(--forest); color:var(--paper);
+    width:26px; height:26px; border-radius:50%; border:none; cursor:pointer; font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .field-note img{
+    width:100%; height:190px; object-fit:cover; display:block; background:var(--sage);
+  }
+  .field-note .fn-body{padding:20px 22px 24px;}
+  .fn-eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.12em; color:var(--clay); font-weight:600; text-transform:uppercase;}
+  .field-note h3{margin:6px 0 12px; font-size:21px;}
+  .fn-label{font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--forest); margin:14px 0 4px;}
+  .fn-label:first-of-type{margin-top:0;}
+  .field-note p{margin:0; font-size:14px; color:var(--ink-soft);}
+
+  /* ---------- status banner (payment result) ---------- */
+  #status-banner{
+    display:none; max-width:1080px; margin:18px auto 0; padding:14px 20px; border-radius:12px;
+    font-size:14px; font-weight:500; align-items:center; gap:10px;
+  }
+  #status-banner.show{display:flex;}
+  #status-banner.ok{background:#E4EEDD; color:#2E5522; border:1px solid #BBD6A6;}
+  #status-banner.pending{background:#FCEFD9; color:#8A5A0E; border:1px solid #EFCE96;}
+  #status-banner.fail{background:#F7E3DE; color:#8A3A24; border:1px solid #E3B5A5;}
+
+  footer{
+    margin-top:60px; padding:30px 24px; text-align:center;
+    color:var(--ink-soft); font-size:13px; border-top:1px solid var(--sage-line);
+  }
+
+  @media (max-width:760px){
+    .hero{grid-template-columns:1fr; padding-top:36px;}
+    .book-visual{order:-1; max-width:320px; margin:0 auto;}
+    .reader-body{padding:22px 18px;}
+    .reader-top, .reader-nav{padding:14px 18px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">CU</div>
+    <div class="brand-text">Welcome to Chuka Campus<small>NEW JOINER'S FIELD GUIDE</small></div>
+  </div>
+  <div id="account-pill" onclick="onAccountPillClick()">Sign in / Register</div>
+</header>
+
+<div id="status-banner"></div>
+
+<main>
+  <!-- ============ HERO ============ -->
+  <section class="hero topo-bg" id="hero">
+    <div>
+      <div class="eyebrow">Est. for every new Chuka student</div>
+      <h1>Everything you need to know before your first week at Chuka.</h1>
+      <p class="lede">A short, honest guide to the campus — where to go, who's who, and what nobody tells you on orientation day. Read the first two pages free. Unlock the rest for <strong>KSH 100</strong>.</p>
+      <div class="hero-ctas">
+        <button class="btn btn-primary" onclick="scrollToReader()">Start reading — free</button>
+        <button class="btn btn-outline" onclick="openAuth('register')">Create an account</button>
+      </div>
+    </div>
+    <div class="book-visual">
+      <div class="page">
+        <div class="ln"></div>
+        <div class="ln"></div>
+        <div class="ln short"></div>
+        <div class="ln"></div>
+        <div class="ln short"></div>
+      </div>
+      <div class="badge">PAGE 01 OF MANY</div>
+    </div>
+  </section>
+
+  <!-- ============ AUTH ============ -->
+  <section id="auth-section">
+    <div class="section-head" style="text-align:center;">
+      <h2>Sign in or create your account</h2>
+      <p style="margin:0 auto;">You'll need this to save your progress and unlock the full book after paying.</p>
+    </div>
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab active" id="tab-login" onclick="switchTab('login')">Sign in</button>
+        <button class="tab" id="tab-register" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <div id="msg-auth" class="form-msg"></div>
+
+      <form id="form-login" onsubmit="return handleLogin(event)">
+        <div class="field">
+          <label for="login-identifier">Email or phone</label>
+          <input id="login-identifier" type="text" placeholder="jane@example.com or 0712345678" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Leave blank if you registered without one" />
+          <div class="field-hint">If your account has no password set, just sign in with email/phone alone.</div>
+        </div>
+        <button class="btn btn-primary" style="width:100%; justify-content:center;" type="submit">Sign in</button>
+      </form>
+
+      <form id="form-register" style="display:none;" onsubmit="return handleRegister(event)">
+        <div class="field">
+          <label for="reg-name">Full name</label>
+          <input id="reg-name" type="text" placeholder="Jane Wanjiru" required />
+        </div>
+        <div class="field">
+          <label for="reg-phone">Phone number</label>
+          <input id="reg-phone" type="tel" placeholder="0712 345 678" required />
+        </div>
+        <div class="field">
+          <label for="reg-email">Email</label>
+          <input id="reg-email" type="email" placeholder="jane@example.com" required />
+        </div>
+        <div class="field">
+          <label for="reg-password">Password (recommended)</label>
+          <input id="reg-password" type="password" placeholder="So only you can access your paid account" />
+        </div>
+        <button class="btn btn-primary" style="width:100%; justify-content:center;" type="submit">Create account</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ READER ============ -->
+  <section id="reader-section">
+    <div class="section-head">
+      <h2>The Guide</h2>
+      <p id="reader-subhead">Reading as a guest — the first two pages are free for everyone.</p>
+    </div>
+    <div class="panel reader-shell">
+      <div class="reader-top">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div class="trail-marker" id="page-marker">01</div>
+          <div>
+            <div class="mono page-meta" id="page-meta">PAGE 1 OF —</div>
+          </div>
+        </div>
+        <div id="paid-pill" class="mono page-meta" style="display:none; color:var(--forest); font-weight:600;">✓ FULL ACCESS UNLOCKED</div>
+      </div>
+      <div class="reader-body" id="reader-body">
+        <div class="loading-line" style="width:90%;"></div>
+        <div class="loading-line" style="width:75%;"></div>
+        <div class="loading-line" style="width:82%;"></div>
+      </div>
+      <div class="reader-nav">
+        <button class="btn btn-outline" id="btn-prev" onclick="changePage(-1)">← Previous</button>
+        <button class="btn btn-outline" id="btn-next" onclick="changePage(1)">Next →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ PERSONALITY POPUP ============ -->
+<div class="modal-backdrop" id="personality-modal">
+  <div class="field-note">
+    <button class="fn-close" onclick="closePersonalityModal()" aria-label="Close">✕</button>
+    <img id="fn-img" src="" alt="" />
+    <div class="fn-body">
+      <div class="fn-eyebrow">Notable at Chuka</div>
+      <h3 id="fn-name">—</h3>
+      <div class="fn-label">Known for</div>
+      <p id="fn-known-for">—</p>
+      <div class="fn-label">Why it matters</div>
+      <p id="fn-why">—</p>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Welcome to Chuka Campus — a guide made by students, for students. · Payments secured by Pesapal
+</footer>
+
+<script>
+/* ================================================================
+   CONFIG — fill these in before deploying
+   ================================================================ */
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyTN5ZjbOMTJ1pSPUX6w2rQbmGZAMPsZa1m_-Na0LMxCekjXzEhf5_kiebnZd9yxle_/exec"; // e.g. https://script.google.com/macros/s/AKfycb.../exec
+
+/* ================================================================
+   STATE
+   Session is kept in localStorage so a reader's progress and paid
+   status survive a page reload. NOTE: if you're previewing this
+   file inside an in-chat artifact sandbox, localStorage may be
+   blocked there — it works normally once this file is actually
+   hosted on GitHub Pages (or any real server), which is the only
+   place it needs to work.
+   ================================================================ */
+let session = loadSession();
+let currentPage = 1;
+let totalPages = null;
+let shownPersonalityForPage = new Set();
+
+function loadSession(){
+  try{
+    const raw = localStorage.getItem('chuka_session');
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+function saveSession(s){
+  session = s;
+  try{ localStorage.setItem('chuka_session', JSON.stringify(s)); }catch(e){}
+  renderAccountPill();
+}
+function clearSession(){
+  session = null;
+  try{ localStorage.removeItem('chuka_session'); }catch(e){}
+  renderAccountPill();
+}
+
+/* ================================================================
+   API HELPERS
+   POST bodies are sent as text/plain to dodge CORS preflight,
+   per the note at the top of Code.gs.
+   ================================================================ */
+async function apiGet(params){
+  const url = new URL(APPS_SCRIPT_URL);
+  Object.entries(params).forEach(([k,v]) => { if(v !== undefined && v !== null) url.searchParams.set(k, v); });
+  const res = await fetch(url.toString());
+  return res.json();
+}
+async function apiPost(body){
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  renderAccountPill();
+  handlePaymentReturn();   // in case we've just been redirected back from Pesapal
+  loadPage(1);
+});
+
+function renderAccountPill(){
+  const pill = document.getElementById('account-pill');
+  if(session){
+    pill.textContent = (session.paidStatus ? '✓ ' : '') + (session.name || session.email || session.phone) + ' · Sign out';
+  } else {
+    pill.textContent = 'Sign in / Register';
+  }
+}
+function onAccountPillClick(){
+  if(session){
+    if(confirm('Sign out of your Chuka Guide account?')) clearSession();
+  } else {
+    scrollToAuth();
+  }
+}
+function scrollToAuth(){ document.getElementById('auth-section').scrollIntoView({behavior:'smooth'}); }
+function scrollToReader(){ document.getElementById('reader-section').style.display='block'; document.getElementById('reader-section').scrollIntoView({behavior:'smooth'}); }
+function openAuth(which){ scrollToAuth(); switchTab(which); }
+
+/* ================================================================
+   AUTH FORMS
+   ================================================================ */
+function switchTab(which){
+  document.getElementById('tab-login').classList.toggle('active', which==='login');
+  document.getElementById('tab-register').classList.toggle('active', which==='register');
+  document.getElementById('form-login').style.display = which==='login' ? 'block' : 'none';
+  document.getElementById('form-register').style.display = which==='register' ? 'block' : 'none';
+  hideAuthMsg();
+}
+function showAuthMsg(text, type){
+  const el = document.getElementById('msg-auth');
+  el.textContent = text;
+  el.className = 'form-msg ' + type;
+}
+function hideAuthMsg(){
+  const el = document.getElementById('msg-auth');
+  el.className = 'form-msg';
+}
+
+async function handleLogin(evt){
+  evt.preventDefault();
+  hideAuthMsg();
+  const identifier = document.getElementById('login-identifier').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn = evt.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try{
+    const data = await apiPost({ action:'login', identifier, password });
+    if(!data.success){ showAuthMsg(data.error || 'Could not sign in.', 'error'); return false; }
+    saveSession({ identifier, name:data.name, email:data.email, phone:data.phone, paidStatus:data.paidStatus });
+    showAuthMsg('Welcome back, ' + data.name + '.', 'success');
+    scrollToReader();
+    loadPage(currentPage || 1);
+  }catch(e){
+    showAuthMsg('Network error — please try again.', 'error');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Sign in';
+  }
+  return false;
+}
+
+async function handleRegister(evt){
+  evt.preventDefault();
+  hideAuthMsg();
+  const name = document.getElementById('reg-name').value.trim();
+  const phone = document.getElementById('reg-phone').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const btn = evt.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Creating account…';
+  try{
+    const data = await apiPost({ action:'register', name, phone, email, password });
+    if(!data.success){ showAuthMsg(data.error || 'Could not register.', 'error'); return false; }
+    saveSession({ identifier: email.toLowerCase(), name, email, phone, paidStatus:false });
+    showAuthMsg('Account created — welcome, ' + name + '.', 'success');
+    scrollToReader();
+    loadPage(currentPage || 1);
+  }catch(e){
+    showAuthMsg('Network error — please try again.', 'error');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Create account';
+  }
+  return false;
+}
+
+/* ================================================================
+   READER
+   ================================================================ */
+async function loadPage(page){
+  const body = document.getElementById('reader-body');
+  body.innerHTML = '<div class="loading-line" style="width:90%;"></div><div class="loading-line" style="width:75%;"></div><div class="loading-line" style="width:82%;"></div>';
+
+  const data = await apiGet({ action:'getPage', page, identifier: session ? session.identifier : '' });
+
+  if(data.totalPages) totalPages = data.totalPages;
+
+  if(!data.success && data.requiresPayment){
+    renderPaywall(data);
+    updateNavState(page, data.totalPages, data.freePages);
+    return;
+  }
+  if(!data.success){
+    body.innerHTML = '<p>' + escapeHtml(data.error || 'Could not load this page.') + '</p>';
+    return;
+  }
+
+  currentPage = data.page;
+  document.getElementById('page-marker').textContent = String(data.page).padStart(2,'0');
+  document.getElementById('page-meta').textContent = 'PAGE ' + data.page + ' OF ' + data.totalPages;
+  document.getElementById('paid-pill').style.display = session && session.paidStatus ? 'block' : 'none';
+  document.getElementById('reader-subhead').textContent = session && session.paidStatus
+    ? 'Full access unlocked — enjoy the whole guide.'
+    : 'Reading free page ' + data.page + ' of ' + data.freePages + '.';
+
+  body.innerHTML = data.content
+    .split(/\n{2,}/)
+    .map(p => '<p>' + escapeHtml(p).replace(/\n/g,'<br>') + '</p>')
+    .join('');
+
+  updateNavState(data.page, data.totalPages, data.freePages);
+  loadPersonality(data.page);
+}
+
+function renderPaywall(data){
+  const body = document.getElementById('reader-body');
+  document.getElementById('page-meta').textContent = 'PAGE ' + currentPage + ' OF ' + (data.totalPages || '—');
+  document.getElementById('reader-subhead').textContent = 'The free preview ends at page ' + data.freePages + '.';
+  body.innerHTML = `
+    <div class="paywall">
+      <div class="lock-badge">🔒</div>
+      <h3>You've reached the end of the free preview</h3>
+      <p>The first ${data.freePages} pages are free for everyone. Unlock all ${data.totalPages} pages for a one-time fee.</p>
+      <div class="price-tag">KSH ${data.priceKes}</div>
+      <div>
+        <button class="btn btn-clay" onclick="startPayment()" id="btn-pay">Unlock full book — pay with Pesapal</button>
+      </div>
+      ${session ? '' : '<p style="margin-top:16px; font-size:13px;">You\'ll need to <a href="#auth-section" onclick="scrollToAuth()" style="color:var(--forest); font-weight:600;">sign in or register</a> first.</p>'}
+    </div>`;
+}
+
+function updateNavState(page, total, freePages){
+  document.getElementById('btn-prev').disabled = page <= 1;
+  const paid = session && session.paidStatus;
+  const nextLocked = !paid && freePages && page >= freePages && page < (total || Infinity);
+  document.getElementById('btn-next').disabled = total ? page >= total : false;
+  document.getElementById('btn-next').textContent = (nextLocked ? 'Next → (locked)' : 'Next →');
+}
+
+function changePage(delta){
+  const next = currentPage + delta;
+  if(next < 1) return;
+  if(totalPages && next > totalPages) return;
+  loadPage(next);
+  document.getElementById('reader-section').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ================================================================
+   PERSONALITY POPUP
+   ================================================================ */
+async function loadPersonality(page){
+  if(shownPersonalityForPage.has(page)) return;
+  try{
+    const data = await apiGet({ action:'getPersonality', page });
+    if(data.success){
+      shownPersonalityForPage.add(page);
+      openPersonalityModal(data);
+    }
+  }catch(e){ /* silently skip — popup is a nice-to-have, not core */ }
+}
+function openPersonalityModal(data){
+  document.getElementById('fn-img').src = data.imageUrl || '';
+  document.getElementById('fn-img').alt = data.name || '';
+  document.getElementById('fn-name').textContent = data.name || '';
+  document.getElementById('fn-known-for').textContent = data.knownFor || '';
+  document.getElementById('fn-why').textContent = data.whyItMatters || '';
+  document.getElementById('personality-modal').classList.add('open');
+}
+function closePersonalityModal(){
+  document.getElementById('personality-modal').classList.remove('open');
+}
+
+/* ================================================================
+   PAYMENT
+   ================================================================ */
+async function startPayment(){
+  if(!session){ scrollToAuth(); return; }
+  const btn = document.getElementById('btn-pay');
+  if(btn){ btn.disabled = true; btn.textContent = 'Starting payment…'; }
+  try{
+    const data = await apiPost({
+      action:'initiatePayment',
+      identifier: session.identifier,
+      name: session.name,
+      email: session.email,
+      phone: session.phone
+    });
+    if(!data.success){
+      showStatusBanner(data.error || 'Could not start payment.', 'fail');
+      if(btn){ btn.disabled = false; btn.textContent = 'Unlock full book — pay with Pesapal'; }
+      return;
+    }
+    // Off to Pesapal's hosted payment page. CALLBACK_URL (Config sheet)
+    // should point back to this same page so handlePaymentReturn() below
+    // can pick up the orderTrackingId.
+    window.location.href = data.redirectUrl;
+  }catch(e){
+    showStatusBanner('Network error starting payment.', 'fail');
+    if(btn){ btn.disabled = false; btn.textContent = 'Unlock full book — pay with Pesapal'; }
+  }
+}
+
+async function handlePaymentReturn(){
+  const params = new URLSearchParams(window.location.search);
+  const orderTrackingId = params.get('OrderTrackingId') || params.get('orderTrackingId');
+  if(!orderTrackingId) return;
+
+  showStatusBanner('Confirming your payment with Pesapal…', 'pending');
+  try{
+    const data = await apiGet({ action:'verifyPayment', orderTrackingId });
+    if(data.success && data.status === 'COMPLETED'){
+      if(session){ session.paidStatus = true; saveSession(session); }
+      showStatusBanner('Payment confirmed — the full guide is unlocked. Enjoy!', 'ok');
+    } else if(data.success){
+      showStatusBanner('Payment status: ' + data.status + '. If you completed the payment, refresh in a minute.', 'pending');
+    } else {
+      showStatusBanner(data.error || 'Could not confirm payment status.', 'fail');
+    }
+  }catch(e){
+    showStatusBanner('Could not reach the server to confirm payment.', 'fail');
+  }
+  // clean the query params out of the URL
+  window.history.replaceState({}, document.title, window.location.pathname);
+  scrollToReader();
+  loadPage(currentPage || 1);
+}
+
+function showStatusBanner(text, type){
+  const el = document.getElementById('status-banner');
+  el.textContent = text;
+  el.className = 'show ' + type;
+}
+
+/* ================================================================
+   UTIL
+   ================================================================ */
+function escapeHtml(str){
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
